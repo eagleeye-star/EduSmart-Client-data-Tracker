@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduSmart Schools Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --card2: #263449; --border: #334155;
+    --text: #e2e8f0; --text-dim: #94a3b8; --text-faint: #64748b;
+    --blue: #3b82f6; --blue-dark: #1e40af;
+    --green: #22c55e; --green-bg: #14291f;
+    --amber: #f59e0b; --amber-bg: #2a2011;
+    --red: #ef4444; --red-bg: #2a1515;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, 'Segoe UI', sans-serif; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 20px 60px; }
+  h1 { font-size: 22px; font-weight: 700; margin: 0 0 4px; }
+  .sub { color: var(--text-dim); font-size: 13px; margin: 0 0 24px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .stat .label { font-size: 12px; color: var(--text-dim); margin-bottom: 4px; }
+  .stat .value { font-size: 24px; font-weight: 700; }
+  .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+  input, select, textarea { background: var(--card2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 9px 12px; font-size: 13px; font-family: inherit; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); }
+  #search { flex: 1; min-width: 200px; }
+  button { cursor: pointer; border: none; border-radius: 8px; padding: 9px 16px; font-size: 13px; font-weight: 600; font-family: inherit; }
+  .btn-primary { background: var(--blue-dark); color: #fff; }
+  .btn-primary:hover { background: var(--blue); }
+  .btn-secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { background: var(--border); }
+  .btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 6px; }
+  .btn-danger { background: var(--red-bg); color: #fca5a5; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-faint); padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  td { padding: 12px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--card2); }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge-green { background: var(--green-bg); color: #86efac; }
+  .badge-amber { background: var(--amber-bg); color: #fcd34d; }
+  .badge-red { background: var(--red-bg); color: #fca5a5; }
+  .badge-gray { background: var(--card2); color: var(--text-dim); }
+  .code-cell { display: flex; align-items: center; gap: 6px; }
+  .code-text { font-family: 'Consolas', monospace; font-size: 11px; color: var(--text-dim); max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .copy-btn { background: none; border: 1px solid var(--border); color: var(--text-dim); padding: 3px 7px; border-radius: 5px; font-size: 10px; }
+  .copy-btn:hover { border-color: var(--blue); color: var(--blue); }
+  .copy-btn.copied { border-color: var(--green); color: var(--green); }
+  .school-name { font-weight: 600; }
+  .school-meta { font-size: 11px; color: var(--text-faint); margin-top: 2px; }
+  .actions { display: flex; gap: 6px; }
+  .empty { text-align: center; padding: 60px 20px; color: var(--text-faint); }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 24px; max-width: 560px; width: 100%; max-height: 88vh; overflow-y: auto; }
+  .modal h2 { font-size: 16px; margin: 0 0 18px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 5px; }
+  .field input, .field select, .field textarea { width: 100%; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  .close-x { position: absolute; top: 16px; right: 16px; background: none; border: none; color: var(--text-dim); font-size: 20px; cursor: pointer; padding: 4px; }
+  .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .login-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 32px; max-width: 340px; width: 100%; text-align: center; }
+  .login-card h1 { font-size: 18px; margin: 8px 0 4px; }
+  .login-card p { color: var(--text-dim); font-size: 13px; margin: 0 0 20px; }
+  .login-card input { width: 100%; margin-bottom: 12px; text-align: center; }
+  .login-card button { width: 100%; padding: 11px; }
+  .login-err { color: #fca5a5; font-size: 12px; margin: 0 0 12px; min-height: 16px; }
+  .hidden { display: none !important; }
+  .top-bar { display: flex; justify-content: space-between; align-items: flex-start; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="login-wrap">
+  <div class="login-card">
+    <div style="font-size:32px">🔒</div>
+    <h1>EduSmart Schools Tracker</h1>
+    <p>Enter the admin password to continue.</p>
+    <p class="login-err" id="loginErr"></p>
+    <input id="passwordInput" type="password" placeholder="Password" onkeydown="if(event.key==='Enter') doLogin()">
+    <button class="btn-primary" onclick="doLogin()" id="loginBtn">Unlock</button>
+  </div>
+</div>
+
+<div id="mainApp" class="wrap hidden">
+  <div class="top-bar">
+    <div>
+      <h1>EduSmart Schools Tracker</h1>
+      <p class="sub">Track every school using EduSmart — licences, connect codes, payments, and support notes.</p>
+    </div>
+    <button class="btn-secondary btn-sm" onclick="doLogout()">Log out</button>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="toolbar">
+    <input id="search" type="text" placeholder="Search school, contact, or region..." oninput="render()">
+    <select id="filterStatus" onchange="render()">
+      <option value="">All statuses</option>
+      <option value="Active">Active</option>
+      <option value="Trial">Trial</option>
+      <option value="Inactive">Inactive</option>
+    </select>
+    <button class="btn-secondary" onclick="exportCSV()">Export CSV</button>
+    <button class="btn-primary" onclick="openModal()">+ Add School</button>
+  </div>
+
+  <div id="tableWrap"></div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+// This is the only "identity" the app itself knows — the actual
+// gate is the password, checked against Supabase Auth server-side.
+// Knowing this email alone grants nothing without the matching
+// password, so it's safe to have visible in this client-side file.
+const ADMIN_EMAIL = "edusmart.tracker.admin@gmail.com";
+const SUPABASE_URL = "https://vsmbdstlqgigsrfnpqlq.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZzbWJkc3RscWdpZ3NyZm5wcWxxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUzNDM5NjYsImV4cCI6MjEwMDkxOTk2Nn0.JJAY_9iQokR5OQNcl1Pd1lEcY_D_59o6BZilFU0iBH8";
+
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let schools = [];
+let editingId = null;
+
+// ─── AUTH ────────────────────────────────────────────────────
+async function doLogin() {
+  const password = document.getElementById("passwordInput").value;
+  const btn = document.getElementById("loginBtn");
+  const err = document.getElementById("loginErr");
+  err.textContent = "";
+  if (!password) { err.textContent = "Enter the password."; return; }
+  btn.textContent = "Checking..."; btn.disabled = true;
+  const { error } = await supabase.auth.signInWithPassword({ email: ADMIN_EMAIL, password });
+  btn.textContent = "Unlock"; btn.disabled = false;
+  if (error) { err.textContent = "Wrong password."; return; }
+  showApp();
+}
+
+async function doLogout() {
+  await supabase.auth.signOut();
+  document.getElementById("mainApp").classList.add("hidden");
+  document.getElementById("loginScreen").classList.remove("hidden");
+  document.getElementById("passwordInput").value = "";
+}
+
+async function showApp() {
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("mainApp").classList.remove("hidden");
+  await load();
+}
+
+async function checkExistingSession() {
+  const { data } = await supabase.auth.getSession();
+  if (data?.session) await showApp();
+}
+
+// ─── FIELD MAPPING (camelCase app <-> snake_case database) ────
+function toDbFields(s) {
+  return {
+    name: s.name, region: s.region, contact: s.contact, phone: s.phone, email: s.email,
+    licence_type: s.licenceType, licence_key: s.licenceKey, licence_expiry: s.licenceExpiry || null,
+    connect_code: s.connectCode, cloud_sync: s.cloudSync, app_version: s.appVersion,
+    payment_status: s.paymentStatus, amount_paid: s.amountPaid || 0, next_payment_due: s.nextPaymentDue || null,
+    status: s.status, notes: s.notes,
+  };
+}
+function fromDbFields(r) {
+  return {
+    id: r.id, name: r.name, region: r.region, contact: r.contact, phone: r.phone, email: r.email,
+    licenceType: r.licence_type, licenceKey: r.licence_key, licenceExpiry: r.licence_expiry,
+    connectCode: r.connect_code, cloudSync: r.cloud_sync, appVersion: r.app_version,
+    paymentStatus: r.payment_status, amountPaid: r.amount_paid, nextPaymentDue: r.next_payment_due,
+    status: r.status, notes: r.notes,
+  };
+}
+
+// ─── DATA ────────────────────────────────────────────────────
+async function load() {
+  const { data, error } = await supabase.from("tracked_schools").select("*").order("licence_expiry", { ascending: true, nullsFirst: false });
+  if (error) { alert("Couldn't load schools: " + error.message); return; }
+  schools = (data || []).map(fromDbFields);
+  render();
+}
+
+function daysUntil(dateStr) {
+  if (!dateStr) return null;
+  const diff = (new Date(dateStr) - new Date());
+  return Math.ceil(diff / 86400000);
+}
+
+function expiryBadge(dateStr) {
+  if (!dateStr) return '<span class="badge badge-gray">Lifetime</span>';
+  const days = daysUntil(dateStr);
+  if (days < 0) return '<span class="badge badge-red">Expired ' + Math.abs(days) + 'd ago</span>';
+  if (days <= 30) return '<span class="badge badge-amber">' + days + 'd left</span>';
+  return '<span class="badge badge-green">' + dateStr + '</span>';
+}
+function paymentBadge(status) {
+  if (status === 'Paid') return '<span class="badge badge-green">Paid</span>';
+  if (status === 'Overdue') return '<span class="badge badge-red">Overdue</span>';
+  return '<span class="badge badge-amber">Pending</span>';
+}
+function statusBadge(status) {
+  if (status === 'Active') return '<span class="badge badge-green">Active</span>';
+  if (status === 'Trial') return '<span class="badge badge-amber">Trial</span>';
+  return '<span class="badge badge-gray">Inactive</span>';
+}
+function copyToClipboard(text, btn) {
+  navigator.clipboard.writeText(text || '').then(() => {
+    const original = btn.textContent;
+    btn.textContent = 'Copied'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = original; btn.classList.remove('copied'); }, 1500);
+  });
+}
+
+function renderStats() {
+  const total = schools.length;
+  const active = schools.filter(s => s.status === 'Active').length;
+  const expiringSoon = schools.filter(s => {
+    if (!s.licenceExpiry) return false;
+    const d = daysUntil(s.licenceExpiry);
+    return d !== null && d <= 30 && d >= 0;
+  }).length;
+  const overdue = schools.filter(s => s.paymentStatus === 'Overdue').length;
+  document.getElementById('stats').innerHTML = [
+    ['Total schools', total, '#e2e8f0'], ['Active licences', active, '#86efac'],
+    ['Expiring within 30 days', expiringSoon, '#fcd34d'], ['Overdue payments', overdue, '#fca5a5'],
+  ].map(([label, val, color]) => '<div class="stat"><div class="label">' + label + '</div><div class="value" style="color:' + color + '">' + val + '</div></div>').join('');
+}
+
+function render() {
+  renderStats();
+  const search = document.getElementById('search').value.toLowerCase();
+  const filterStatus = document.getElementById('filterStatus').value;
+  let filtered = schools.filter(s => {
+    const matchSearch = !search || [s.name, s.contact, s.region, s.email].some(f => (f||'').toLowerCase().includes(search));
+    const matchStatus = !filterStatus || s.status === filterStatus;
+    return matchSearch && matchStatus;
+  });
+  filtered.sort((a,b) => (a.licenceExpiry||'9999').localeCompare(b.licenceExpiry||'9999'));
+
+  const wrap = document.getElementById('tableWrap');
+  if (filtered.length === 0) {
+    wrap.innerHTML = '<div class="empty">' + (schools.length===0 ? 'No schools added yet. Click "+ Add School" to start tracking.' : 'No schools match your search.') + '</div>';
+    return;
+  }
+  wrap.innerHTML = '<table><thead><tr><th>School</th><th>Licence</th><th>Expiry</th><th>Connect code</th><th>Payment</th><th>Status</th><th></th></tr></thead><tbody>' +
+    filtered.map(s => `
+      <tr>
+        <td><div class="school-name">${escapeHtml(s.name)}</div><div class="school-meta">${escapeHtml(s.contact||'')}${s.region?' · '+escapeHtml(s.region):''}</div></td>
+        <td>
+          <div class="code-cell"><span class="badge ${s.licenceType==='Pro'?'badge-green':'badge-gray'}">${s.licenceType||'Basic'}</span></div>
+          <div class="code-cell" style="margin-top:5px">
+            <span class="code-text" title="${escapeHtml(s.licenceKey||'')}">${escapeHtml(s.licenceKey||'—')}</span>
+            ${s.licenceKey?`<button class="copy-btn" onclick="copyToClipboard('${escapeAttr(s.licenceKey)}',this)">Copy</button>`:''}
+          </div>
+        </td>
+        <td>${expiryBadge(s.licenceExpiry)}</td>
+        <td><div class="code-cell">
+          <span class="code-text" title="${escapeHtml(s.connectCode||'')}">${escapeHtml(s.connectCode?s.connectCode.slice(0,18)+'...':'—')}</span>
+          ${s.connectCode?`<button class="copy-btn" onclick="copyToClipboard('${escapeAttr(s.connectCode)}',this)">Copy</button>`:''}
+        </div></td>
+        <td>${paymentBadge(s.paymentStatus)}</td>
+        <td>${statusBadge(s.status)}</td>
+        <td><div class="actions">
+          <button class="btn-secondary btn-sm" onclick="openModal('${s.id}')">Edit</button>
+          <button class="btn-danger btn-sm" onclick="deleteSchool('${s.id}')">Delete</button>
+        </div></td>
+      </tr>
+    `).join('') + '</tbody></table>';
+}
+
+function escapeHtml(str) { const d = document.createElement('div'); d.textContent = str||''; return d.innerHTML; }
+function escapeAttr(str) { return (str||'').replace(/'/g, "\\'"); }
+
+function openModal(id) {
+  editingId = id || null;
+  const s = id ? schools.find(x => x.id === id) : {
+    name:'', contact:'', phone:'', email:'', region:'', licenceKey:'', licenceType:'Basic',
+    licenceExpiry:'', connectCode:'', cloudSync:'No', appVersion:'', paymentStatus:'Pending',
+    amountPaid:'', nextPaymentDue:'', notes:'', status:'Active'
+  };
+  document.getElementById('modalRoot').innerHTML = `
+    <div class="modal-overlay" onclick="if(event.target===this) closeModal()">
+      <div class="modal" style="position:relative">
+        <button class="close-x" onclick="closeModal()">×</button>
+        <h2>${id ? 'Edit School' : 'Add School'}</h2>
+        <div class="field-row">
+          <div class="field"><label>School name</label><input id="f_name" value="${escapeAttr(s.name)}"></div>
+          <div class="field"><label>Region</label><input id="f_region" value="${escapeAttr(s.region)}"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Contact person</label><input id="f_contact" value="${escapeAttr(s.contact)}"></div>
+          <div class="field"><label>Phone</label><input id="f_phone" value="${escapeAttr(s.phone)}"></div>
+        </div>
+        <div class="field"><label>Email</label><input id="f_email" value="${escapeAttr(s.email)}"></div>
+        <div class="field-row">
+          <div class="field"><label>Licence type</label><select id="f_licenceType"><option ${s.licenceType==='Basic'?'selected':''}>Basic</option><option ${s.licenceType==='Pro'?'selected':''}>Pro</option></select></div>
+          <div class="field"><label>Licence expiry (blank = lifetime)</label><input id="f_licenceExpiry" type="date" value="${escapeAttr(s.licenceExpiry)}"></div>
+        </div>
+        <div class="field"><label>Licence key</label><input id="f_licenceKey" value="${escapeAttr(s.licenceKey)}" style="font-family:monospace;font-size:12px"></div>
+        <div class="field"><label>Connect code</label><textarea id="f_connectCode" rows="2" style="font-family:monospace;font-size:11px">${escapeHtml(s.connectCode)}</textarea></div>
+        <div class="field-row">
+          <div class="field"><label>Cloud sync</label><select id="f_cloudSync"><option ${s.cloudSync==='Yes'?'selected':''}>Yes</option><option ${s.cloudSync==='No'?'selected':''}>No</option></select></div>
+          <div class="field"><label>App version</label><input id="f_appVersion" value="${escapeAttr(s.appVersion)}" placeholder="e.g. 5.7.0"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Payment status</label><select id="f_paymentStatus"><option ${s.paymentStatus==='Paid'?'selected':''}>Paid</option><option ${s.paymentStatus==='Pending'?'selected':''}>Pending</option><option ${s.paymentStatus==='Overdue'?'selected':''}>Overdue</option></select></div>
+          <div class="field"><label>Amount paid (GH₵)</label><input id="f_amountPaid" type="number" value="${escapeAttr(s.amountPaid)}"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Next payment due</label><input id="f_nextPaymentDue" type="date" value="${escapeAttr(s.nextPaymentDue)}"></div>
+          <div class="field"><label>Status</label><select id="f_status"><option ${s.status==='Active'?'selected':''}>Active</option><option ${s.status==='Trial'?'selected':''}>Trial</option><option ${s.status==='Inactive'?'selected':''}>Inactive</option></select></div>
+        </div>
+        <div class="field"><label>Notes</label><textarea id="f_notes" rows="3">${escapeHtml(s.notes)}</textarea></div>
+        <div class="modal-actions">
+          <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+          <button class="btn-primary" onclick="saveSchool()" id="saveBtn">${id ? 'Save changes' : 'Add school'}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function closeModal() { document.getElementById('modalRoot').innerHTML = ''; editingId = null; }
+
+async function saveSchool() {
+  const name = document.getElementById('f_name').value.trim();
+  if (!name) { alert('School name is required'); return; }
+  const data = {
+    name, region: document.getElementById('f_region').value.trim(), contact: document.getElementById('f_contact').value.trim(),
+    phone: document.getElementById('f_phone').value.trim(), email: document.getElementById('f_email').value.trim(),
+    licenceType: document.getElementById('f_licenceType').value, licenceExpiry: document.getElementById('f_licenceExpiry').value,
+    licenceKey: document.getElementById('f_licenceKey').value.trim(), connectCode: document.getElementById('f_connectCode').value.trim(),
+    cloudSync: document.getElementById('f_cloudSync').value, appVersion: document.getElementById('f_appVersion').value.trim(),
+    paymentStatus: document.getElementById('f_paymentStatus').value, amountPaid: document.getElementById('f_amountPaid').value,
+    nextPaymentDue: document.getElementById('f_nextPaymentDue').value, status: document.getElementById('f_status').value,
+    notes: document.getElementById('f_notes').value.trim(),
+  };
+  const btn = document.getElementById('saveBtn');
+  btn.textContent = 'Saving...'; btn.disabled = true;
+
+  let error;
+  if (editingId) {
+    ({ error } = await supabase.from('tracked_schools').update(toDbFields(data)).eq('id', editingId));
+  } else {
+    ({ error } = await supabase.from('tracked_schools').insert(toDbFields(data)));
+  }
+  if (error) { alert('Save failed: ' + error.message); btn.textContent = editingId ? 'Save changes' : 'Add school'; btn.disabled = false; return; }
+  await load();
+  closeModal();
+}
+
+async function deleteSchool(id) {
+  const s = schools.find(x => x.id === id);
+  if (!confirm('Remove ' + (s ? s.name : 'this school') + ' from the tracker?')) return;
+  const { error } = await supabase.from('tracked_schools').delete().eq('id', id);
+  if (error) { alert('Delete failed: ' + error.message); return; }
+  await load();
+}
+
+function exportCSV() {
+  const cols = ['name','contact','phone','email','region','licenceType','licenceKey','licenceExpiry','connectCode','cloudSync','appVersion','paymentStatus','amountPaid','nextPaymentDue','status','notes'];
+  const rows = [cols.join(',')].concat(schools.map(s => cols.map(c => '"' + String(s[c]||'').replace(/"/g,'""') + '"').join(',')));
+  const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'edusmart_schools_' + new Date().toISOString().split('T')[0] + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+checkExistingSession();
+</script>
+</body>
+</html>
